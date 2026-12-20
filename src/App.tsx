@@ -4,6 +4,7 @@ import { EvOrbCanvas } from './components/EvOrbCanvas';
 import { EvAudioEngine } from './lib/audioEngine';
 import { completeTask, createTask, getMemorySnapshot, saveMemory, saveNote } from './lib/memoryStore';
 import { EvScreenVision } from './lib/screenVision';
+import { EvWakeListener } from './lib/wakeListener';
 
 const SINGLE_CLICK_DEBOUNCE_MS = 260;
 
@@ -23,6 +24,7 @@ export default function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const audioRef = useRef<EvAudioEngine | null>(null);
   const visionRef = useRef<EvScreenVision | null>(null);
+  const wakeRef = useRef<EvWakeListener | null>(null);
   const clickTimerRef = useRef<number | null>(null);
   const cueDecayRef = useRef<number | null>(null);
 
@@ -245,7 +247,7 @@ export default function App() {
       }
 
       if (msg.type === 'audio' && msg.audio) {
-        audioRef.current?.playPcm24k(msg.audio, 1.0);
+        audioRef.current?.playPcm24k(msg.audio, 1.09);
         return;
       }
 
@@ -301,6 +303,7 @@ export default function App() {
     return () => {
       if (clickTimerRef.current !== null) window.clearTimeout(clickTimerRef.current);
       if (cueDecayRef.current !== null) window.clearTimeout(cueDecayRef.current);
+      wakeRef.current?.stop();
       visionRef.current?.stop();
       audioRef.current?.dispose();
       try {
@@ -310,6 +313,21 @@ export default function App() {
       }
     };
   }, [connect]);
+
+  // Listen locally for "E.V., wake up, buddy" whenever E.V. is in STANDBY mode
+  useEffect(() => {
+    if (status === 'STANDBY') {
+      if (!wakeRef.current) {
+        wakeRef.current = new EvWakeListener();
+      }
+      wakeRef.current.start(() => {
+        void audioRef.current?.ensureOutputContext();
+        void connect();
+      });
+    } else {
+      wakeRef.current?.stop();
+    }
+  }, [connect, status]);
 
   const handleSurfaceClick = useCallback(() => {
     if (clickTimerRef.current !== null) {

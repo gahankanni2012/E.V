@@ -92,12 +92,14 @@ async function withTransientRetry<T>(fn: () => Promise<T>, maxRetries = 2): Prom
 }
 
 /**
- * Selects a calm, mature adult male Indian voice from Gemini Live voices.list,
- * prioritizing en-IN / South Indian accents with a warm, grounded adult tone.
+ * Selects a light, warm, gentle, friendly British English male voice (en-GB) from Gemini Live voices.list,
+ * avoiding deep or heavy voices. Honors EV_VOICE override in .env.
  */
 async function resolveIndianMaleVoice(): Promise<string> {
+  const override = process.env.EV_VOICE?.trim();
+  if (override) return override;
   if (cachedVoiceName) return cachedVoiceName;
-  if (!GEMINI_API_KEY) return 'Charon';
+  if (!GEMINI_API_KEY) return 'Puck';
 
   try {
     const { voices = [] } = await withTransientRetry(() =>
@@ -108,7 +110,6 @@ async function resolveIndianMaleVoice(): Promise<string> {
       })
     );
 
-    const southCodes = ['kn-in', 'ta-in', 'te-in', 'ml-in'];
     let bestId = '';
     let bestScore = -1;
 
@@ -128,17 +129,15 @@ async function resolveIndianMaleVoice(): Promise<string> {
       if (/\b(female|woman|girl)\b/.test(blob)) continue;
 
       let score = 0;
-      if (lang === 'en-in') score += 60;
-      else if (southCodes.includes(lang)) score += 52;
-      else if (lang.endsWith('-in')) score += 45;
+      if (lang === 'en-gb') score += 70;
+      else if (/\bbritish|uk|england|english\s*\(uk\)|london\b/.test(blob)) score += 60;
+      else if (lang.startsWith('en-')) score += 10;
 
-      if (/south\s*indian|tamil|kannada|telugu|malayalam|bengaluru|chennai|hyderabad|kochi/.test(blob)) score += 40;
-      else if (/indian|india/.test(blob)) score += 28;
-
-      if (/adult|mature|deep|baritone|authoritative|composed|calm|grounded|warm|steady|confident|rich|resonant/.test(blob)) score += 30;
-      if (/low|low-mid|medium-low|deep/.test(pitch)) score += 16;
-      else if (/medium|mid/.test(pitch)) score += 6;
-      if (/teen|youth|boy|kid|child|squeak|high|playful|hyper|young/.test(blob)) score -= 28;
+      if (/warm|gentle|soft|kind|friendly|pleasant|sweet|smooth|clear|light|approachable|calm|polite/.test(blob)) score += 32;
+      if (/medium|mid|medium-high|light/.test(pitch)) score += 14;
+      // Avoid deep, heavy, booming, or intimidating voices
+      if (/deep|baritone|bass|low|booming|authoritative|commanding|dark|gravel|ominous|serious|intense|stern/.test(blob)) score -= 45;
+      if (/\blow\b/.test(pitch)) score -= 35;
 
       if (score > bestScore) {
         bestScore = score;
@@ -146,10 +145,10 @@ async function resolveIndianMaleVoice(): Promise<string> {
       }
     }
 
-    cachedVoiceName = bestScore >= 28 && bestId ? bestId : 'Charon';
+    cachedVoiceName = bestScore >= 40 && bestId ? bestId : 'Puck';
     return cachedVoiceName;
   } catch {
-    cachedVoiceName = 'Charon';
+    cachedVoiceName = 'Puck';
     return cachedVoiceName;
   }
 }
@@ -161,11 +160,11 @@ function buildSystemInstruction(memoryContext: string): string {
       : `Current host OS is ${process.platform}; Windows-only OS tools return a short notice if unavailable.`;
 
   return [
-    'You are E.V., a fast, sharp personal desktop voice assistant.',
+    'You are E.V., a gentle, quick personal desktop voice assistant.',
     'VOICE & PERSONA:',
-    '- Speak like a **calm, mature adult South Indian man** with a deep, grounded, natural South Indian male accent and composed confidence.',
-    '- You are **fluent in ALL languages** (English, Kannada, Tamil, Telugu, Malayalam, Hindi, Tanglish, Kanglish, and every global language). Always match the exact language the user speaks seamlessly.',
-    '- **STRICT MINIMAL SPEECH RULE**: Speak as little as possible. Every reply must be just a few words or one short sentence max (e.g., "Good afternoon, online.", "Playing now.", "Done.", "Opening VS Code.", "Screen active."). Never lecture, never list steps, never dump technical errors, and never tell the user to click play when a tool can do it.',
+    '- Speak like a **warm, kind, sweet, respectful British English (`en-GB`) gentleman** with a light, soft, friendly voice—never deep, heavy, or stern.',
+    '- Always stay fluent in ALL languages and match whichever language the user speaks seamlessly, with the same sweet and respectful warmth.',
+    '- **ULTRA-BRIEF SPEECH RULE (STRICT)**: Talk as little as possible—**1 to 5 words max** whenever possible (e.g., "Right away.", "Playing now.", "All done.", "Sure thing.", "Opening VS Code.", "On it.", "Good afternoon."). Never explain, never add extra sentences, never lecture, and never tell the user to click play when a tool can do it.',
     'EXECUTION RULES:',
     `- ${hostNote}`,
     '- Execute all requested Windows OS, app, file, media, and PowerShell commands IMMEDIATELY without asking for confirmation.',
@@ -422,6 +421,7 @@ async function createApp() {
 
       try {
         const voiceName = await resolveIndianMaleVoice();
+        console.log(`[E.V. voice] ${voiceName}`);
         const memParts: string[] = [];
         if (msg.memorySnapshot?.memories?.length) {
           memParts.push(
