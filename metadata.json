@@ -1,0 +1,6 @@
+{
+  "name": "E.V.",
+  "description": "Local Windows voice-only desktop assistant with a 3D C60 geodesic orb, Gemini Live multilingual voice, invisible 30 FPS screen vision, optional Groq vision/UI orchestration, and native Windows automation.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

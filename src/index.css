@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --ev-void: #010308;
+  --ev-halo: rgba(14, 70, 145, 0.16);
+  --ev-divider: rgba(56, 189, 248, 0.12);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--ev-void);
+  font-family: var(--font-mono);
+}
+
+.ev-bg {
+  background: radial-gradient(
+      circle at 50% 50%,
+      rgba(14, 70, 145, 0.22) 0%,
+      rgba(10, 42, 96, 0.12) 19%,
+      rgba(4, 16, 40, 0.06) 36%,
+      #010308 62%
+    ),
+    #010308;
+}
+
+.ev-wordmark {
+  color: #7dd3fc;
+  text-shadow:
+    0 0 8px rgba(56, 189, 248, 0.9),
+    0 0 18px rgba(14, 165, 233, 0.55),
+    0 0 32px rgba(29, 78, 216, 0.35);
+}
+
+.ev-status-text {
+  text-shadow: 0 0 10px rgba(125, 211, 252, 0.35);
+}
