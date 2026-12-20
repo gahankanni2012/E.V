@@ -245,7 +245,7 @@ export default function App() {
       }
 
       if (msg.type === 'audio' && msg.audio) {
-        audioRef.current?.playPcm24k(msg.audio, 1.2);
+        audioRef.current?.playPcm24k(msg.audio, 1.08);
         return;
       }
 

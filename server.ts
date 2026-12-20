@@ -85,17 +85,18 @@ async function withTransientRetry<T>(fn: () => Promise<T>, maxRetries = 2): Prom
 }
 
 /**
- * Selects a youthful Indian teenage voice from Gemini Live voices.list,
- * prioritizing en-IN / South Indian languages and energetic youthful tone.
+ * Selects a calm, slightly mature young male Indian voice from Gemini Live voices.list,
+ * prioritizing en-IN / South Indian accents with a steady, grounded tone.
  */
 async function resolveIndianTeenVoice(): Promise<string> {
   if (cachedVoiceName) return cachedVoiceName;
-  if (!GEMINI_API_KEY) return 'Puck';
+  if (!GEMINI_API_KEY) return 'Charon';
 
   try {
     const { voices = [] } = await withTransientRetry(() =>
       liveAi.voices.list({
         type: ['prebuilt'],
+        gender: ['male'],
         page_size: 1000,
       })
     );
@@ -107,12 +108,17 @@ async function resolveIndianTeenVoice(): Promise<string> {
     for (const voice of voices) {
       const id = String((voice as { id?: string }).id || '');
       if (!id) continue;
+      const gender = String((voice as { gender?: string }).gender || '').toLowerCase();
+      if (gender && gender !== 'male') continue;
+
       const lang = String((voice as { language_code?: string }).language_code || '').toLowerCase();
       const accent = String((voice as { accent?: string }).accent || '').toLowerCase();
       const desc = String((voice as { description?: string }).description || '').toLowerCase();
       const pitch = String((voice as { pitch?: string }).pitch || '').toLowerCase();
       const displayName = String((voice as { display_name?: string }).display_name || '').toLowerCase();
       const blob = `${accent} ${desc} ${pitch} ${displayName}`;
+
+      if (/\b(female|woman|girl)\b/.test(blob)) continue;
 
       let score = 0;
       if (lang === 'en-in') score += 60;
@@ -122,9 +128,10 @@ async function resolveIndianTeenVoice(): Promise<string> {
       if (/south\s*indian|tamil|kannada|telugu|malayalam|bengaluru|chennai|hyderabad|kochi/.test(blob)) score += 40;
       else if (/indian|india/.test(blob)) score += 28;
 
-      if (/teen|youth|young|boy|girl|energetic|bright|lively|playful|crisp|light|fresh/.test(blob)) score += 25;
-      if (/high|medium-high|mid-high|bright/.test(pitch)) score += 8;
-      if (/deep|elder|old|mature|booming|gravel/.test(blob)) score -= 22;
+      if (/calm|composed|confident|warm|steady|clear|mature|grounded|smooth|young\s*adult|baritone/.test(blob)) score += 26;
+      if (/medium|mid|low-mid|warm/.test(pitch)) score += 12;
+      if (/high|squeak|child|kid|playful|hyper|boyish/.test(blob)) score -= 24;
+      if (/elder|very\s*old|aged|gravel/.test(blob)) score -= 18;
 
       if (score > bestScore) {
         bestScore = score;
@@ -132,10 +139,10 @@ async function resolveIndianTeenVoice(): Promise<string> {
       }
     }
 
-    cachedVoiceName = bestScore >= 28 && bestId ? bestId : 'Puck';
+    cachedVoiceName = bestScore >= 28 && bestId ? bestId : 'Charon';
     return cachedVoiceName;
   } catch {
-    cachedVoiceName = 'Puck';
+    cachedVoiceName = 'Charon';
     return cachedVoiceName;
   }
 }
@@ -149,7 +156,7 @@ function buildSystemInstruction(memoryContext: string): string {
   return [
     'You are E.V., a fast, sharp personal desktop voice assistant.',
     'VOICE & PERSONA:',
-    '- Speak like a smart, warm **South Indian teenager** with a natural South Indian accent, crisp youthful energy, and subtle authentic cadence.',
+    '- Speak like a **calm, mature young South Indian male** (late teens / early twenties) with a natural South Indian accent, grounded confidence, and crisp composed delivery.',
     '- You are **fluent in ALL languages** (English, Kannada, Tamil, Telugu, Malayalam, Hindi, Tanglish, Kanglish, and every global language). Always match the exact language the user speaks seamlessly.',
     '- **STRICT MINIMAL SPEECH RULE**: Speak as little as possible. Every reply must be just a few words or one short sentence max (e.g., "Good afternoon, online.", "Playing now.", "Done.", "Opening VS Code.", "Screen active."). Never lecture, never list steps, never dump technical errors, and never tell the user to click play when a tool can do it.',
     'EXECUTION RULES:',
