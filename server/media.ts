@@ -1,5 +1,28 @@
 import { focusSpotifyAndPlay, openUrl, type OsResult } from './windowsOs.ts';
 
+function extractVideoIdFromInnertube(node: unknown): string | null {
+  if (!node || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = extractVideoIdFromInnertube(item);
+      if (found) return found;
+    }
+    return null;
+  }
+  const rec = node as Record<string, unknown>;
+  const vr = rec.videoRenderer as { videoId?: string } | undefined;
+  if (vr?.videoId && /^[a-zA-Z0-9_-]{11}$/.test(vr.videoId)) {
+    return vr.videoId;
+  }
+  for (const val of Object.values(rec)) {
+    if (val && typeof val === 'object') {
+      const found = extractVideoIdFromInnertube(val);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 async function resolveYouTubeVideoId(query: string): Promise<string | null> {
   const apiKey = process.env.YOUTUBE_API_KEY?.trim();
   if (apiKey) {
@@ -12,22 +35,57 @@ async function resolveYouTubeVideoId(query: string): Promise<string | null> {
         if (id && /^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
       }
     } catch {
-      // fall through to HTML extraction
+      // fall through to Innertube JSON search
     }
   }
 
+  // Stage 2: YouTube Innertube JSON search (no API key needed, skips consent pages)
+  try {
+    const res = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: 'WEB',
+            clientVersion: '2.20250101.00.00',
+            hl: 'en',
+            gl: 'IN',
+          },
+        },
+        query,
+      }),
+      signal: AbortSignal.timeout(7000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const id = extractVideoIdFromInnertube(data);
+      if (id) return id;
+    }
+  } catch {
+    // fall through to HTML extraction
+  }
+
+  // Stage 3: HTML scrape with consent cookie & videoRenderer priority
   try {
     const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
     const res = await fetch(searchUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
         'Accept-Language': 'en-US,en;q=0.9',
+        Cookie: 'CONSENT=YES+cb.20210328-17-p0.en+FX+417;',
       },
       signal: AbortSignal.timeout(7000),
     });
     if (!res.ok) return null;
     const html = await res.text();
-    const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+    const rendererMatch = html.match(/"videoRenderer"\s*:\s*\{\s*"videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"/);
+    if (rendererMatch) return rendererMatch[1];
+    const match = html.match(/"videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"/);
     return match ? match[1] : null;
   } catch {
     return null;
@@ -186,5 +244,16 @@ export async function playSong(query: string, platform: 'youtube' | 'spotify' | 
     }
   }
 
-  return { ok: false, error: `Could not resolve playable video for "${cleanQuery}".` };
+  // Last-resort fallback: still open YouTube search instead of failing silently
+  const fallbackUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(cleanQuery)}`;
+  const openedFallback = await openUrl(fallbackUrl);
+  if (openedFallback.ok) {
+    return {
+      ok: true,
+      summary: `Opened YouTube results for ${cleanQuery}.`,
+      data: { platform: 'youtube', url: fallbackUrl, fallback: true },
+    };
+  }
+
+  return { ok: false, error: openedFallback.error || `Could not open YouTube for "${cleanQuery}".` };
 }

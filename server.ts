@@ -1,5 +1,7 @@
 import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { GoogleGenAI, Modality, type LiveServerMessage } from '@google/genai';
@@ -26,6 +28,11 @@ import {
   whatsappAction,
   windowControl,
 } from './server/windowsOs.ts';
+
+const ENV_PATH = path.resolve(import.meta.dirname, '.env');
+if (fs.existsSync(ENV_PATH)) {
+  dotenv.config({ path: ENV_PATH, override: true });
+}
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT_DIR = import.meta.dirname;
@@ -482,9 +489,13 @@ async function createApp() {
                       const args = (call.args || {}) as Record<string, unknown>;
                       try {
                         const result = await handleToolCall(name, args, id);
+                        const ok = result.ok !== false;
+                        console.log(`[E.V. tool] ${name} -> ${ok ? 'ok' : String(result.error || 'failed')}`);
                         return { id, name, response: result };
                       } catch (err) {
-                        return { id, name, response: { ok: false, error: formatError(err) } };
+                        const message = formatError(err);
+                        console.log(`[E.V. tool] ${name} -> ${message}`);
+                        return { id, name, response: { ok: false, error: message } };
                       }
                     })
                   ).then((functionResponses) => {

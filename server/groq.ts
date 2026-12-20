@@ -5,8 +5,8 @@ export interface GroqScreenAnalysis {
   cue: UiCue;
 }
 
-const DEFAULT_TEXT_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
-const DEFAULT_VISION_MODEL = process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct';
+const getTextModel = () => process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+const getVisionModel = () => process.env.GROQ_VISION_MODEL?.trim() || 'meta-llama/llama-4-scout-17b-16e-instruct';
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 
 export function isGroqEnabled(): boolean {
@@ -58,7 +58,7 @@ export async function analyzeScreenWithGroq(
 
   const text = await callGroq(
     {
-      model: DEFAULT_VISION_MODEL,
+      model: getVisionModel(),
       messages: [
         {
           role: 'system',
@@ -109,7 +109,7 @@ export async function draftWithGroq(prompt: string, systemPrompt?: string): Prom
   if (!isGroqEnabled()) return null;
   return callGroq(
     {
-      model: DEFAULT_TEXT_MODEL,
+      model: getTextModel(),
       messages: [
         {
           role: 'system',

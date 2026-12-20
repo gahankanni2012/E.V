@@ -198,6 +198,17 @@ const APP_URI_MAP: Record<string, string> = {
   word: 'winword.exe',
   excel: 'excel.exe',
   powerpoint: 'powerpnt.exe',
+  youtube: 'https://www.youtube.com',
+  yt: 'https://www.youtube.com',
+  'youtube music': 'https://music.youtube.com',
+  'yt music': 'https://music.youtube.com',
+  google: 'https://www.google.com',
+  gmail: 'https://mail.google.com',
+  netflix: 'https://www.netflix.com',
+  instagram: 'https://www.instagram.com',
+  github: 'https://github.com',
+  reddit: 'https://www.reddit.com',
+  'whatsapp web': 'https://web.whatsapp.com',
 };
 
 const ALLOWED_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'spotify:', 'whatsapp:', 'ms-settings:', 'tel:']);
@@ -223,7 +234,28 @@ export async function openUrl(rawUrl: string): Promise<OsResult> {
   const guard = winGuard();
   if (guard) return { ...guard, data: { url: safeUrl } };
 
-  const res = await runPowerShell(`Start-Process -FilePath ${psDecodeExpr(safeUrl)}`);
+  const script = `
+$u = ${psDecodeExpr(safeUrl)}
+try {
+  Start-Process $u | Out-Null
+  Write-Output "OPENED:Start-Process"
+  exit 0
+} catch {}
+try {
+  Start-Process -FilePath 'rundll32.exe' -ArgumentList "url.dll,FileProtocolHandler $u" | Out-Null
+  Write-Output "OPENED:rundll32"
+  exit 0
+} catch {}
+try {
+  Start-Process -FilePath 'explorer.exe' -ArgumentList $u | Out-Null
+  Write-Output "OPENED:explorer"
+  exit 0
+} catch {
+  Write-Error "Failed to open URL: $_"
+  exit 1
+}
+`;
+  const res = await runPowerShell(script, 10000);
   return res.ok ? { ok: true, summary: `Opened URL`, data: { url: safeUrl } } : res;
 }
 
@@ -235,6 +267,9 @@ export async function openApp(name: string, args = ''): Promise<OsResult> {
   if (!target) return { ok: false, error: 'App name is required.' };
 
   const mapped = APP_URI_MAP[target.toLowerCase()];
+  if (mapped && /^https?:\/\//i.test(mapped)) {
+    return openUrl(mapped);
+  }
   const script = `
 $target = ${psDecodeExpr(mapped || target)}
 $rawName = ${psDecodeExpr(target)}
