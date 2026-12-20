@@ -92,10 +92,10 @@ async function withTransientRetry<T>(fn: () => Promise<T>, maxRetries = 2): Prom
 }
 
 /**
- * Selects a calm, slightly mature young male Indian voice from Gemini Live voices.list,
- * prioritizing en-IN / South Indian accents with a steady, grounded tone.
+ * Selects a calm, mature adult male Indian voice from Gemini Live voices.list,
+ * prioritizing en-IN / South Indian accents with a warm, grounded adult tone.
  */
-async function resolveIndianTeenVoice(): Promise<string> {
+async function resolveIndianMaleVoice(): Promise<string> {
   if (cachedVoiceName) return cachedVoiceName;
   if (!GEMINI_API_KEY) return 'Charon';
 
@@ -135,10 +135,10 @@ async function resolveIndianTeenVoice(): Promise<string> {
       if (/south\s*indian|tamil|kannada|telugu|malayalam|bengaluru|chennai|hyderabad|kochi/.test(blob)) score += 40;
       else if (/indian|india/.test(blob)) score += 28;
 
-      if (/calm|composed|confident|warm|steady|clear|mature|grounded|smooth|young\s*adult|baritone/.test(blob)) score += 26;
-      if (/medium|mid|low-mid|warm/.test(pitch)) score += 12;
-      if (/high|squeak|child|kid|playful|hyper|boyish/.test(blob)) score -= 24;
-      if (/elder|very\s*old|aged|gravel/.test(blob)) score -= 18;
+      if (/adult|mature|deep|baritone|authoritative|composed|calm|grounded|warm|steady|confident|rich|resonant/.test(blob)) score += 30;
+      if (/low|low-mid|medium-low|deep/.test(pitch)) score += 16;
+      else if (/medium|mid/.test(pitch)) score += 6;
+      if (/teen|youth|boy|kid|child|squeak|high|playful|hyper|young/.test(blob)) score -= 28;
 
       if (score > bestScore) {
         bestScore = score;
@@ -163,7 +163,7 @@ function buildSystemInstruction(memoryContext: string): string {
   return [
     'You are E.V., a fast, sharp personal desktop voice assistant.',
     'VOICE & PERSONA:',
-    '- Speak like a **calm, mature young South Indian male** (late teens / early twenties) with a natural South Indian accent, grounded confidence, and crisp composed delivery.',
+    '- Speak like a **calm, mature adult South Indian man** with a deep, grounded, natural South Indian male accent and composed confidence.',
     '- You are **fluent in ALL languages** (English, Kannada, Tamil, Telugu, Malayalam, Hindi, Tanglish, Kanglish, and every global language). Always match the exact language the user speaks seamlessly.',
     '- **STRICT MINIMAL SPEECH RULE**: Speak as little as possible. Every reply must be just a few words or one short sentence max (e.g., "Good afternoon, online.", "Playing now.", "Done.", "Opening VS Code.", "Screen active."). Never lecture, never list steps, never dump technical errors, and never tell the user to click play when a tool can do it.',
     'EXECUTION RULES:',
@@ -421,7 +421,7 @@ async function createApp() {
       setStatus('INITIALIZING');
 
       try {
-        const voiceName = await resolveIndianTeenVoice();
+        const voiceName = await resolveIndianMaleVoice();
         const memParts: string[] = [];
         if (msg.memorySnapshot?.memories?.length) {
           memParts.push(
