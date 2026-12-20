@@ -92,65 +92,13 @@ async function withTransientRetry<T>(fn: () => Promise<T>, maxRetries = 2): Prom
 }
 
 /**
- * Selects a light, warm, gentle, friendly British English male voice (en-GB) from Gemini Live voices.list,
- * avoiding deep or heavy voices. Honors EV_VOICE override in .env.
+ * Returns the configured EV_VOICE override from .env, defaulting to en-gb-advisor-8.
  */
 async function resolveIndianMaleVoice(): Promise<string> {
   const override = process.env.EV_VOICE?.trim();
   if (override) return override;
-  if (cachedVoiceName) return cachedVoiceName;
-  if (!GEMINI_API_KEY) return 'Puck';
-
-  try {
-    const { voices = [] } = await withTransientRetry(() =>
-      liveAi.voices.list({
-        type: ['prebuilt'],
-        gender: ['male'],
-        page_size: 1000,
-      })
-    );
-
-    let bestId = '';
-    let bestScore = -1;
-
-    for (const voice of voices) {
-      const id = String((voice as { id?: string }).id || '');
-      if (!id) continue;
-      const gender = String((voice as { gender?: string }).gender || '').toLowerCase();
-      if (gender && gender !== 'male') continue;
-
-      const lang = String((voice as { language_code?: string }).language_code || '').toLowerCase();
-      const accent = String((voice as { accent?: string }).accent || '').toLowerCase();
-      const desc = String((voice as { description?: string }).description || '').toLowerCase();
-      const pitch = String((voice as { pitch?: string }).pitch || '').toLowerCase();
-      const displayName = String((voice as { display_name?: string }).display_name || '').toLowerCase();
-      const blob = `${accent} ${desc} ${pitch} ${displayName}`;
-
-      if (/\b(female|woman|girl)\b/.test(blob)) continue;
-
-      let score = 0;
-      if (lang === 'en-gb') score += 70;
-      else if (/\bbritish|uk|england|english\s*\(uk\)|london\b/.test(blob)) score += 60;
-      else if (lang.startsWith('en-')) score += 10;
-
-      if (/warm|gentle|soft|kind|friendly|pleasant|sweet|smooth|clear|light|approachable|calm|polite/.test(blob)) score += 32;
-      if (/medium|mid|medium-high|light/.test(pitch)) score += 14;
-      // Avoid deep, heavy, booming, or intimidating voices
-      if (/deep|baritone|bass|low|booming|authoritative|commanding|dark|gravel|ominous|serious|intense|stern/.test(blob)) score -= 45;
-      if (/\blow\b/.test(pitch)) score -= 35;
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestId = id;
-      }
-    }
-
-    cachedVoiceName = bestScore >= 40 && bestId ? bestId : 'Puck';
-    return cachedVoiceName;
-  } catch {
-    cachedVoiceName = 'Puck';
-    return cachedVoiceName;
-  }
+  cachedVoiceName = 'en-gb-advisor-8';
+  return cachedVoiceName;
 }
 
 function buildSystemInstruction(memoryContext: string): string {
